@@ -1,9 +1,13 @@
 [project]
-name = "comfyui-BEN3-Background-Removal"
+name = "ben3-background-removal"
 version = "0.1.0"
-description = "BEN3 (Background Erase Network) image & video background removal nodes for ComfyUI"
-license = { text = "MIT" }
+description = "BEN3 (Background Erase Network) image and video background removal nodes for ComfyUI"
+license = { file = "LICENSE" }
 requires-python = ">=3.10"
+classifiers = [
+    "Operating System :: OS Independent",
+    "Environment :: GPU :: NVIDIA CUDA",
+]
 dependencies = [
     "torch>=2.1",
     "transformers>=4.56.0",
@@ -14,8 +18,12 @@ dependencies = [
 ]
 
 [project.urls]
-Repository = "https://github.com/PramaLLC/BEN3"
+Repository = "https://github.com/wanaigc/comfyui-BEN3-Background-Removal"
+Documentation = "https://github.com/wanaigc/comfyui-BEN3-Background-Removal/blob/main/README.md"
+"Bug Tracker" = "https://github.com/wanaigc/comfyui-BEN3-Background-Removal/issues"
 
 [tool.comfy]
-DisplayName = "ComfyUI BEN3 Background Removal"
-PublisherId = ""
+PublisherId = "wanaigc"
+DisplayName = "BEN3 Background Removal"
+Icon = "https://raw.githubusercontent.com/wanaigc/comfyui-BEN3-Background-Removal/main/icon.png"
+requires-comfyui = ">=0.3.0"

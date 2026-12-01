@@ -1,0 +1,13 @@
+# 发布时排除的文件（ComfyUI Registry 打包规则）
+.git/
+.github/
+__pycache__/
+*.py[cod]
+*.log
+*.pth
+*.pt
+*.part
+.DS_Store
+Thumbs.db
+venv/
+.venv/
