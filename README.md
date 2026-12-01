@@ -1,140 +1,136 @@
-# comfyui-BEN3-Background-Removal
+# BEN3 去背景（ComfyUI 插件）
 
 ![license](https://img.shields.io/badge/license-MIT-green)
-![python](https://img.shields.io/badge/python-3.10%2B-blue)
-![ComfyUI](https://img.shields.io/badge/ComfyUI-%E2%89%A5%200.3.0-orange)
 
-![BEN3 预览](https://raw.githubusercontent.com/wanaigc/comfyui-BEN3-Background-Removal/main/preview.png)
+![效果预览](https://raw.githubusercontent.com/wanaigc/comfyui-BEN3-Background-Removal/main/preview.png)
 
-*`LoadImage → BEN3 模型加载器 → BEN3 图片去背景（transparent, output_rgba）→ SaveImage`，1024/fp16 下单帧约 0.08 s。*
+用一句话说：**装上这个插件，你就能在 ComfyUI 里给照片和视频"抠图"——把人或物体留下，把背景去掉。**
 
-**中文**：把 [BEN3（Background Erase Network）](https://huggingface.co/PramaLLC/BEN3) 封装成 ComfyUI 自定义节点，图片与视频都能去背景，输出前景 + alpha 遮罩，或直接生成透明 WebM / 纯色底 MP4。
+抠完的图可以直接变透明，也能换成白底、黑底、绿幕，或者你自己定的颜色。
 
-**English**：ComfyUI nodes for [BEN3](https://huggingface.co/PramaLLC/BEN3) — DINOv3 + DPT multi-hypothesis matting for **image and video** background removal. Outputs RGBA foreground + mask, or writes alpha WebM / solid-background MP4 directly.
+---
 
-- 上游代码：[PramaLLC/BEN3](https://github.com/PramaLLC/BEN3)（MIT）
-- 权重：`PramaLLC/BEN3` → `ben3.pth`（约 443 MB，首次使用自动下载）
-- 架构：DINOv3 ViT-B/16 编码器 + DPT 解码器 + 多假设掩码（3 个候选，质量头选优）
-- 兼容：ComfyUI ≥ 0.3.0（走新版 V3 扩展注册）、Python ≥ 3.10
+## 一、它能做什么
 
-## 特性
+- **图片去背景**：一次可以处理一张，也可以一次处理一批。
+- **视频去背景**：逐帧抠，最后输出一段背景干净的视频。
+- **透明或换底色**：想要透明底的 PNG、透明底的视频，或者纯色背景，都能选。
+- **顺便给你一张遮罩**：除了抠好的图，还会多给一张黑白图（白＝人，黑＝背景），方便后期再修。
 
-- 图片批量进、批量出，`output_rgba=true` 直接产出 4 通道 PNG（透明底）。
-- 视频两条链路：内存帧链路（接 `Load Video`）与磁盘流式链路（长视频不吃爆内存）。
-- 透明视频用 ffmpeg + libvpx-vp9 编 VP9 WebM，alpha 真实写进独立平面，不是"黑底假装透明"。
-- 显存不足自动对半降 `batch_size` 重试，不会一上来就 OOM。
-- 国内网络默认走 `hf-mirror.com` 下载权重，可换源。
+---
 
-## 安装
+## 二、开始用（三步）
 
-**方式一：ComfyUI Manager**（发布到 Registry 后可用）
+### 第 1 步：装插件
 
-搜索 `BEN3 Background Removal` 安装，或命令行：
+把整个 `comfyui-BEN3-Background-Removal` 文件夹放到这里：
 
 ```
-comfy node install ben3-background-removal
+ComfyUI\custom_nodes\comfyui-BEN3-Background-Removal
 ```
 
-**方式二：手动**
+放好后**重启 ComfyUI**。左边节点列表里会多出一个叫 **BEN3** 的分类。
 
-1. 把本目录放到 `ComfyUI/custom_nodes/comfyui-BEN3-Background-Removal/`。
-2. 依赖（便携包基本自带，缺什么补什么）：
+> 如果你的 ComfyUI 是本机整合包（带 `python_embeded`），一般不用额外装依赖。真的报缺库，就在 ComfyUI 根目录执行：
+> `python_embeded\python.exe -m pip install -r requirements.txt`
 
-   ```
-   python_embeded\python.exe -m pip install -r requirements.txt
-   ```
+### 第 2 步：准备模型文件
 
-   `transformers` 必须 **≥ 4.56**（要含 `DINOv3ViTModel`），自检：
+第一次用需要下载一个约 443 MB 的模型。**你不用自己找**：在节点里选 `ben3.pth`，运行的时候它会自动下载，等一会儿就好。
 
-   ```
-   python_embeded\python.exe -c "from transformers import DINOv3ViTModel; print('ok')"
-   ```
+想手动放也可以，放到：
 
-3. 权重放到 `ComfyUI/models/ben3/ben3.pth`。也可以不放——首次执行加载器时选 `ben3.pth` 会自动下载。
-4. 重启 ComfyUI，节点出现在 `BEN3` 分类下。
+```
+ComfyUI\models\ben3\ben3.pth
+```
 
-> **外网依赖**：透明视频 + 音轨封装需要 `ffmpeg` / `ffprobe` 在 PATH 中（或用 `FFMPEG_BINARY` 指定路径）。
-> **权重镜像**：默认 `BEN3_HF_ENDPOINT=https://hf-mirror.com`、`BEN3_HF_REPO=PramaLLC/BEN3`，可自行覆盖。
+> 国内网络打不开 HuggingFace 也没关系，插件默认从国内镜像 `hf-mirror.com` 下载。
 
-## 节点
+### 第 3 步：拖一个示例工作流
 
-| 节点 | 用途 |
+打开 `example_workflows` 文件夹，把 json 文件直接拖进 ComfyUI 窗口：
+
+| 想做什么 | 拖这个文件 |
 |---|---|
-| **BEN3 模型加载器** | 选权重、设备、精度、推理分辨率，输出 `BEN3_MODEL`；同配置只加载一次并缓存 |
-| **BEN3 图片去背景** | `IMAGE` 批次 → 前景 `IMAGE` + `MASK`；`output_rgba=true` 出 RGBA，接 `SaveImage` 得透明 PNG |
-| **BEN3 视频去背景** | 接 `Load Video` 的 `VIDEO`：透明模式自写 WebM，纯色底输出 `VIDEO` 交给 `Save Video` |
-| **BEN3 视频去背景（文件路径）** | 给磁盘路径，流式读写，适合长视频 |
+| 给**图片**抠图 | `ben3_image.json` |
+| 给**视频**抠图，存成普通视频（MP4） | `ben3_video.json` |
+| 给**视频**抠图，要**透明背景** | `ben3_video_transparent.json` |
+| 视频很长，怕内存不够 | `ben3_video_file.json` |
 
-## 示例工作流
+拖进去以后，把里面的素材换成你自己的，点运行就行。
 
-`example_workflows/` 下四个文件，直接拖进 ComfyUI 即可（默认素材用 `ComfyUI/input/empty_room_assembly.mp4`，自己换掉即可）：
+---
 
-| 文件 | 链路 | 产物 |
-|---|---|---|
-| `ben3_image.json` | `LoadImage` → 加载器 → 图片去背景（`output_rgba=true`）→ `SaveImage` | 透明 PNG |
-| `ben3_video.json` | `Load Video` → 加载器 → 视频去背景（`white`）→ `Save Video` | MP4 |
-| `ben3_video_transparent.json` | `Load Video` → 加载器 → 视频去背景（`transparent`） | 透明 WebM（节点自写） |
-| `ben3_video_file.json` | 加载器 → 视频去背景（文件路径） | 透明 WebM（节点自写） |
+## 三、四个节点分别是干嘛的
 
-**为什么视频要分两个工作流**：透明通道只有 VP9 WebM 承载得了，而 ComfyUI 核心 `Save Video` 的编码器只有 H.264 / AV1 / ProRes（WebM 分支只给 `auto`/`av1`），编不出 alpha。所以
-
-- `background=transparent`：节点自己用 ffmpeg + libvpx-vp9 写 `ComfyUI/output/BEN3_video_*.webm` 并带预览；
-- 纯色底：节点只输出内存中的 `VIDEO`，由下游 `Save Video` 显式保存 MP4（`format=auto` 即 H.264 MP4，带音轨）。
-
-`file_path` 输出只有 transparent 模式有值。
-
-## 参数
-
-| 参数 | 说明 |
+| 节点名字 | 白话解释 |
 |---|---|
-| `background` | `transparent`（只留前景）/ `white` / `black` / `green` / `custom`（配 `background_color`，支持 `#RRGGBB`、`r,g,b`、英文色名）/ `original`（仅图片节点，保留原图对照） |
-| `batch_size` | 一次送模型的帧数 / 图片数。显存不够会自动对半降批重试；视频默认 2 |
-| `image_size` | 默认 1024（官方训练分辨率）。调小省显存但边缘变糙，建议不低于 768 |
-| `crf` | 视频编码质量，VP9 建议 18–30、H.264 建议 16–23，越小越清晰 |
-| `output_rgba` | 图片节点专用，出 4 通道 |
-| `keep_audio` | 视频节点专用，保留原音轨 |
-| `max_frames` | 仅文件路径节点，`0` 表示全片 |
+| **BEN3 模型加载器** | 相当于"插上电源"。选好模型文件，接到后面任意一个去背景节点上。一个工作流里放一个就够了。 |
+| **BEN3 图片去背景** | 处理照片。左边接图片，右边出"抠好的图"和"遮罩"。 |
+| **BEN3 视频去背景** | 处理视频。左边接 `Load Video`（加载视频）节点，右边出处理完的视频。 |
+| **BEN3 视频去背景（文件路径）** | 也是处理视频，但它是"边读边处理"，长视频不容易把内存撑爆。 |
 
-## 视频输出说明
+---
 
-- `transparent` → **VP9 WebM**，容器带 `alpha_mode=1`，alpha 在独立平面。浏览器/Chrome 可直接看到透明；用 ffmpeg 解码必须显式 `-c:v libvpx-vp9`，否则 alpha 会被丢掉、解出不透明画面：
+## 四、几个选项怎么选
 
-  ```
-  ffmpeg -c:v libvpx-vp9 -i BEN3_video_00001_.webm -pix_fmt rgba frame.png
-  ```
+**背景（background）** —— 最常用的一个选项：
 
-- 纯色底 → 接 `Save Video` 存 **H.264 MP4**。
-- `keep_audio=true` 时保留音轨：透明 WebM 内用 libopus 封装，MP4 由 `Save Video` 带上。
-
-## 性能参考
-
-| 场景 | 数据 |
+| 选项 | 结果 |
 |---|---|
-| 单帧 1024 / fp16 / batch=1 | 约 0.08–0.15 s（视 GPU），峰值显存约 1.2 GB |
-| batch=64 | 会 OOM，交给自动降批即可 |
-| 视频默认 | `batch_size=2`，24 fps 的 5 s 短片（120 帧）含模型加载约 20–40 s |
+| `transparent` | 背景变透明（图片存 PNG，视频存 WebM） |
+| `white` / `black` | 换成白底 / 黑底 |
+| `green` | 换成绿幕，方便后期再合成 |
+| `custom` | 用下面 `background_color` 里填的颜色，比如 `#FF0000` |
 
-## 目录结构
+**一次处理几张（batch_size）** —— 填大一点更快，但更吃显存。默认就行，显存不够它会自己往下降，不会直接报错。
+
+**清晰度（image_size）** —— 默认 1024。除非显存特别小，否则别动。
+
+**视频质量（crf）** —— 数字越小越清晰、文件越大。默认 20 已经够用。
+
+---
+
+## 五、视频保存要注意（重要，新手最容易卡在这）
+
+- 选 **白底 / 黑底 / 绿幕**：处理完的视频会接到 **Save Video（保存视频）** 节点，存成普通 MP4，正常能播。
+- 选 **透明背景**：ComfyUI 自带的保存节点存不出"带透明的视频"，所以插件会**自己把文件写好**，位置在：
 
 ```
-comfyui-BEN3-Background-Removal/
-├── __init__.py          # 只导出 comfy_entrypoint（V3 注册）
-├── nodes.py             # 4 个节点定义
-├── ben3_engine.py       # 引擎：缓存、下载、推理、合成、ffmpeg 编码
-├── ben3_arch.py         # 上游 model.py 内置（MIT，两处本地适配）
-├── example_workflows/   # 4 个示例工作流
-└── icon.png / preview.png / banner.png
+ComfyUI\output\BEN3_video_xxxxx.webm
 ```
 
-## 常见问题
+用浏览器（Chrome）打开能看到透明；有些播放器会显示成黑底，那是播放器不支持，不是文件坏了。
 
-- **节点不显示、找不到 BEN3 分类**：`__init__.py` 里不能定义 `NODE_CLASS_MAPPINGS`（空字典也不行）——ComfyUI 见到该属性就走 V1 分支，直接跳过 `comfy_entrypoint`。本插件只导出 `comfy_entrypoint`，自行改过请核对。
-- **加载报 `Missing key(s) ... encoder.model.layer.*`**：`transformers` 5.x 给 DINOv3 主干加了 `model.` 前缀，插件已自动映射键名，无需改代码；若仍报错，先升级/回退 `transformers` 再试。
-- **透明 WebM 看着是黑底**：多为播放器不认 VP9 alpha，换播放器或用上面的 ffmpeg 参数验证。
-- **提示找不到 ffmpeg**：透明视频与音轨封装依赖它，装好后把 `bin` 加进 PATH。
-- **长视频爆内存**：改用 `BEN3 视频去背景（文件路径）`，它是流式读写的。
-- **首次运行很慢**：在下载 443 MB 权重，属正常；下载完成后有本地缓存。
+---
 
-## 许可
+## 六、效果和速度
 
-本插件 MIT（见 [LICENSE](LICENSE)）。`ben3_arch.py` 内置自 PramaLLC/BEN3（MIT），仅两处本地改动（文件头有注释）：去掉全局 `set_float32_matmul_precision`、增加权重键名映射。模型权重许可见 [Hugging Face 仓库页](https://huggingface.co/PramaLLC/BEN3)，第三方说明见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+- 一张 1024 的图，大约 **0.1 秒**（看显卡），显存占用约 1.2 GB。
+- 5 秒的视频（120 帧），加上模型加载大约 **半分钟以内**。
+- 头发丝、薄纱这类半透明边缘处理得比较细，这也是它比一般抠图模型好的地方。
+
+---
+
+## 七、遇到问题看这里
+
+**节点列表里找不到 BEN3？**
+先确认文件夹位置对不对，再重启 ComfyUI；还不行就看启动时的黑色日志窗口有没有红色报错。
+
+**第一次运行卡很久？**
+在下载模型（443 MB），等着就行，下完就不会再下了。
+
+**抠出来边缘有黑边 / 颜色怪？**
+把 `background` 换成 `white` 对比看看，多数是预览方式的问题；`image_size` 保持 1024 别调小。
+
+**视频提示找不到 ffmpeg？**
+透明视频需要 ffmpeg。装一个，把它的 `bin` 文件夹加进系统 PATH，重启 ComfyUI。
+
+**很长的视频跑到一半内存爆了？**
+换 `ben3_video_file.json` 那个工作流，它是边读边处理的。
+
+---
+
+## 八、许可
+
+本插件用 MIT 协议，可商用、可修改。抠图算法来自 [PramaLLC/BEN3](https://github.com/PramaLLC/BEN3)（同样是 MIT），模型文件版权归原作者，详见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
