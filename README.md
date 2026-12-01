@@ -34,20 +34,26 @@
 | ------------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | **BEN3 模型加载器**             | 选权重、设备、精度、推理分辨率，输出 `BEN3_MODEL`（同一配置只加载一次，复用缓存）                          |
 | **BEN3 图片去背景**             | `IMAGE` 批次进 → 前景 `IMAGE` + `MASK`。`output_rgba=true` 直接出 4 通道 RGBA，接 `SaveImage` 即得透明 PNG |
-| **BEN3 视频去背景**             | 接核心节点 `Load Video` 的 `VIDEO`，输出 `VIDEO` + 文件路径，带预览                                        |
+| **BEN3 视频去背景**             | 接核心节点 `Load Video` 的 `VIDEO`：透明模式自写 WebM，纯色底输出 `VIDEO` 交给 `Save Video`         |
 | **BEN3 视频去背景（文件路径）** | 按磁盘路径流式处理，适合长视频，不进内存吃满                                                               |
 
 ### 示例工作流
 
-`example_workflows/` 下三个可直接拖进 ComfyUI 的工作流：
+`example_workflows/` 下四个可直接拖进 ComfyUI 的工作流：
 
 | 文件 | 链路 |
 |---|---|
 | `ben3_image.json` | `LoadImage` → 模型加载器 → **BEN3 图片去背景**（`output_rgba=true`）→ `SaveImage`，出透明 PNG |
-| `ben3_video.json` | `Load Video` → 模型加载器 → **BEN3 视频去背景**（transparent）→ 节点自身写盘并预览透明 WebM |
+| `ben3_video.json` | `Load Video` → 模型加载器 → **BEN3 视频去背景**（`white`）→ `Save Video`，存 MP4 |
+| `ben3_video_transparent.json` | `Load Video` → 模型加载器 → **BEN3 视频去背景**（`transparent`），节点直接写出透明 WebM |
 | `ben3_video_file.json` | 模型加载器 → **BEN3 视频去背景（文件路径）**，把 `video_path` 改成你的视频路径即可，适合长视频 |
 
-视频两个工作流不需要接 `Save Video`：BEN3 视频节点本身是输出节点，会把结果写进 `ComfyUI/output/` 并返回 `VIDEO` 与文件路径（想再用 `Save Video` 转码也可以接）。
+为什么分成两个视频工作流：透明通道只有 VP9 WebM 能承载，而 ComfyUI 核心 `Save Video` 的编码器只有 H.264 / AV1 / ProRes（WebM 分支只给 `auto`/`av1`），编不出 alpha。因此
+
+- `background=transparent` 时，BEN3 节点自己用 ffmpeg + libvpx-vp9 写 `ComfyUI/output/BEN3_video_*.webm`，并带预览；
+- 其它纯色底，节点只输出 `VIDEO`，由下游 `Save Video` 显式保存 MP4（`format=auto` 即 H.264 MP4，带音轨）。
+
+`file_path` 输出只有 transparent 模式有值。
 
 ### 参数要点
 
@@ -58,10 +64,10 @@
 
 ## 视频输出说明
 
-- `background=transparent` → **VP9 WebM**，alpha 存在独立 alpha 平面（容器带 `alpha_mode=1`）。
+- `background=transparent` → **VP9 WebM**，alpha 存在独立 alpha 平面（容器带 `alpha_mode=1`），由节点直接落盘。
   浏览器 / Chrome / 支持 WebM alpha 的播放器可直接看到透明；用 ffmpeg 解码时必须指定 `-c:v libvpx-vp9`，否则 alpha 会被丢掉、解码出不透明画面。
-- 其它颜色 → **H.264 MP4**，按纯色底合成。
-- `keep_audio=true` 时用 ffmpeg 把原音轨封回去（WebM 用 libopus，MP4 用 aac）。需要 ffmpeg/ffprobe 在 PATH 中，或用 `FFMPEG_BINARY` 指定路径。
+- 其它颜色 → 节点输出内存中的 `VIDEO`，接 `Save Video` 存 **H.264 MP4**。
+- `keep_audio=true` 时保留原音轨（透明 WebM 内用 libopus 封装；MP4 由 `Save Video` 直接带上）。透明链路需要 ffmpeg/ffprobe 在 PATH 中，或用 `FFMPEG_BINARY` 指定路径。
 
 ## 实测参考（1024 推理，fp16）
 

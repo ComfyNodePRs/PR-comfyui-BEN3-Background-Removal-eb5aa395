@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import os
 
+from fractions import Fraction
+
 import torch
 
 import comfy.utils
 import folder_paths
-from comfy_api.latest import ComfyExtension, io, ui, Input, InputImpl
+from comfy_api.latest import ComfyExtension, io, ui, Input, InputImpl, Types
 
 from . import ben3_engine as engine
 
@@ -142,8 +144,9 @@ class BEN3VideoRemoveBackground(io.ComfyNode):
             display_name="BEN3 视频去背景",
             category=CATEGORY,
             description=(
-                "接收 VIDEO（例如核心节点 Load Video），逐帧抠像后编码成文件。"
-                "background=transparent 输出带 alpha 的 VP9 WebM；其余模式输出 MP4 纯色底。"
+                "接收 VIDEO（例如核心节点 Load Video），逐帧抠像。"
+                "background=transparent 时直接写出带 alpha 的 VP9 WebM（核心 SaveVideo 不支持 VP9 alpha）；"
+                "选纯色底时只输出 VIDEO，请接到 Save Video 保存 MP4。"
             ),
             is_output_node=True,
             inputs=[
@@ -167,8 +170,8 @@ class BEN3VideoRemoveBackground(io.ComfyNode):
                 io.Boolean.Input("keep_audio", default=True, tooltip="保留原视频音轨（需 ffmpeg）。"),
             ],
             outputs=[
-                io.Video.Output(display_name="video", tooltip="处理后的视频，可直接接 SaveVideo。"),
-                io.String.Output(display_name="file_path"),
+                io.Video.Output(display_name="video", tooltip="处理后的视频，接 Save Video 即可保存 MP4。"),
+                io.String.Output(display_name="file_path", tooltip="仅 transparent 模式有值（自写出的透明 WebM 绝对路径）。"),
             ],
         )
 
@@ -186,23 +189,43 @@ class BEN3VideoRemoveBackground(io.ComfyNode):
             audio = None
 
         pbar = comfy.utils.ProgressBar(int(images.shape[0]))
-        path, filename, subfolder = engine.process_video_components(
-            engine=ben3_model,
-            images=images,
-            audio=audio,
-            fps=fps,
-            output_dir=folder_paths.get_output_directory(),
-            filename_prefix="BEN3_video",
-            mode=background,
-            color=engine.parse_color(background_color),
-            chunk_size=batch_size,
-            crf=crf,
-            keep_audio=bool(keep_audio),
-            progress=pbar,
-        )
 
-        preview = ui.PreviewVideo([ui.SavedResult(filename, subfolder, io.FolderType.output)])
-        return io.NodeOutput(InputImpl.VideoFromFile(path), path, ui=preview)
+        if background == "transparent":
+            # 透明通道只有 VP9 WebM 能承载，核心 SaveVideo 不支持 VP9，因此这里直接落盘
+            path, filename, subfolder = engine.process_video_components(
+                engine=ben3_model,
+                images=images,
+                audio=audio,
+                fps=fps,
+                output_dir=folder_paths.get_output_directory(),
+                filename_prefix="BEN3_video",
+                mode=background,
+                color=engine.parse_color(background_color),
+                chunk_size=batch_size,
+                crf=crf,
+                keep_audio=bool(keep_audio),
+                progress=pbar,
+            )
+            preview = ui.PreviewVideo([ui.SavedResult(filename, subfolder, io.FolderType.output)])
+            return io.NodeOutput(InputImpl.VideoFromFile(path), path, ui=preview)
+
+        # 纯色底：只合成 VIDEO，不写盘，交给下游 Save Video 显式保存
+        composited, _ = engine.composite_video_tensor(
+            ben3_model,
+            images,
+            background,
+            engine.parse_color(background_color),
+            batch_size,
+            pbar,
+        )
+        video = InputImpl.VideoFromComponents(
+            Types.VideoComponents(
+                images=composited,
+                audio=audio if keep_audio else None,
+                frame_rate=Fraction(fps),
+            )
+        )
+        return io.NodeOutput(video, "")
 
 
 class BEN3VideoFileRemoveBackground(io.ComfyNode):

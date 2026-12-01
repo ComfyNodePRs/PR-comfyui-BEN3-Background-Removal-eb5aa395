@@ -474,3 +474,23 @@ def process_video_components(
                         pass
 
     return video_path, os.path.basename(video_path), subfolder
+
+
+def composite_video_tensor(
+    engine: BEN3,
+    images: torch.Tensor,
+    mode: str,
+    color: tuple[int, int, int],
+    chunk_size: int,
+    progress=None,
+) -> tuple[torch.Tensor, torch.Tensor]:
+    """逐帧抠像并按纯色底合成，返回 (合成帧 [N,H,W,3], mask [N,H,W])，不落盘。"""
+    frames = images if images.ndim == 4 else images.unsqueeze(0)
+    n = frames.shape[0]
+    mask = predict_masks(engine, frames, chunk_size=chunk_size, progress=progress)
+    composited = torch.empty((n, frames.shape[1], frames.shape[2], 3), dtype=torch.float32)
+    for index in range(n):
+        composited[index] = composite_background(
+            frames[index:index + 1].float(), mask[index:index + 1].float(), mode, color
+        )[0].clamp(0.0, 1.0)
+    return composited, mask
