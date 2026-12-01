@@ -1,5 +1,9 @@
 # ComfyUI BEN3 去背景（comfyui-BEN3-Background-Removal）
 
+![BEN3 预览](https://raw.githubusercontent.com/wanaigc/comfyui-BEN3-Background-Removal/main/preview.png)
+
+*`LoadImage → BEN3 模型加载器 → BEN3 图片去背景（transparent, output_rgba）→ SaveImage`，0.08 s / 帧（1024, fp16）。*
+
 把 [BEN3（Background Erase Network）](https://huggingface.co/PramaLLC/BEN3) 封装成 ComfyUI 自定义节点，支持**图片**与**视频**去除背景，输出前景图 + alpha 遮罩，或直接生成透明 WebM / 纯色底 MP4。
 
 - 上游代码：https://github.com/PramaLLC/BEN3 （MIT）

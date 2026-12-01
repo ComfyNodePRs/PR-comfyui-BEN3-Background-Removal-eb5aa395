@@ -26,4 +26,5 @@ Documentation = "https://github.com/wanaigc/comfyui-BEN3-Background-Removal/blob
 PublisherId = "wanaigc"
 DisplayName = "BEN3 Background Removal"
 Icon = "https://raw.githubusercontent.com/wanaigc/comfyui-BEN3-Background-Removal/main/icon.png"
+Banner = "https://raw.githubusercontent.com/wanaigc/comfyui-BEN3-Background-Removal/main/banner.png"
 requires-comfyui = ">=0.3.0"
