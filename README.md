@@ -9,6 +9,7 @@
 ## 安装
 
 1. 把本目录放到 `ComfyUI/custom_nodes/comfyui-BEN3-Background-Removal/`。
+
 2. 依赖（ComfyUI 便携包基本都自带，缺什么补什么）：
 
    ```
@@ -22,18 +23,19 @@
    ```
 
 3. 权重：放到 `ComfyUI/models/ben3/ben3.pth`。不手动放也可以——首次执行加载器时选 `ben3.pth` 会自动从 `hf-mirror.com` 下载。
+
 4. 重启 ComfyUI，节点出现在 `BEN3` 分类下。
 
 > 国内直连 `huggingface.co` 不通时，插件默认走镜像 `https://hf-mirror.com`；可用环境变量 `BEN3_HF_ENDPOINT` / `BEN3_HF_REPO` 改成自己的源。
 
 ## 节点
 
-| 节点 | 用途 |
-|---|---|
-| **BEN3 模型加载器** | 选权重、设备、精度、推理分辨率，输出 `BEN3_MODEL`（同一配置只加载一次，复用缓存） |
-| **BEN3 图片去背景** | `IMAGE` 批次进 → 前景 `IMAGE` + `MASK`。`output_rgba=true` 直接出 4 通道 RGBA，接 `SaveImage` 即得透明 PNG |
-| **BEN3 视频去背景** | 接核心节点 `Load Video` 的 `VIDEO`，输出 `VIDEO` + 文件路径，带预览 |
-| **BEN3 视频去背景（文件路径）** | 按磁盘路径流式处理，适合长视频，不进内存吃满 |
+| 节点                            | 用途                                                                                                       |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| **BEN3 模型加载器**             | 选权重、设备、精度、推理分辨率，输出 `BEN3_MODEL`（同一配置只加载一次，复用缓存）                          |
+| **BEN3 图片去背景**             | `IMAGE` 批次进 → 前景 `IMAGE` + `MASK`。`output_rgba=true` 直接出 4 通道 RGBA，接 `SaveImage` 即得透明 PNG |
+| **BEN3 视频去背景**             | 接核心节点 `Load Video` 的 `VIDEO`，输出 `VIDEO` + 文件路径，带预览                                        |
+| **BEN3 视频去背景（文件路径）** | 按磁盘路径流式处理，适合长视频，不进内存吃满                                                               |
 
 ### 参数要点
 
@@ -49,7 +51,7 @@
 - 其它颜色 → **H.264 MP4**，按纯色底合成。
 - `keep_audio=true` 时用 ffmpeg 把原音轨封回去（WebM 用 libopus，MP4 用 aac）。需要 ffmpeg/ffprobe 在 PATH 中，或用 `FFMPEG_BINARY` 指定路径。
 
-## 实测参考（本机 RTX 2080 Ti 级 10 GB 卡，1024 推理，fp16）
+## 实测参考（1024 推理，fp16）
 
 - 单帧约 **142 ms**，峰值显存约 **1.2 GB**（batch=1）。
 - 单帧 batch=64 会 OOM，交给自动降批即可；视频默认 `batch_size=2`。
