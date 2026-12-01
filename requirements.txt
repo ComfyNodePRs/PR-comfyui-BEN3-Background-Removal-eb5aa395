@@ -1,0 +1,8 @@
+# BEN3 官方依赖（ComfyUI 便携包通常已内置全部依赖，一般无需安装）
+torch>=2.1
+transformers>=4.56.0
+huggingface-hub>=0.24
+numpy>=1.24
+Pillow>=9.5
+# 仅用于与官方一致的 LANCZOS4 缩放；ComfyUI 自带 opencv，若版本冲突可跳过
+opencv-python>=4.8
