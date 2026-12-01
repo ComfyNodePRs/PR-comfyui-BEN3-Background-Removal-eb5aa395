@@ -37,6 +37,18 @@
 | **BEN3 视频去背景**             | 接核心节点 `Load Video` 的 `VIDEO`，输出 `VIDEO` + 文件路径，带预览                                        |
 | **BEN3 视频去背景（文件路径）** | 按磁盘路径流式处理，适合长视频，不进内存吃满                                                               |
 
+### 示例工作流
+
+`example_workflows/` 下三个可直接拖进 ComfyUI 的工作流：
+
+| 文件 | 链路 |
+|---|---|
+| `ben3_image.json` | `LoadImage` → 模型加载器 → **BEN3 图片去背景**（`output_rgba=true`）→ `SaveImage`，出透明 PNG |
+| `ben3_video.json` | `Load Video` → 模型加载器 → **BEN3 视频去背景**（transparent）→ 节点自身写盘并预览透明 WebM |
+| `ben3_video_file.json` | 模型加载器 → **BEN3 视频去背景（文件路径）**，把 `video_path` 改成你的视频路径即可，适合长视频 |
+
+视频两个工作流不需要接 `Save Video`：BEN3 视频节点本身是输出节点，会把结果写进 `ComfyUI/output/` 并返回 `VIDEO` 与文件路径（想再用 `Save Video` 转码也可以接）。
+
 ### 参数要点
 
 - `background`：`transparent`（只留前景，黑底）/ `white` / `black` / `green` / `custom`（配 `background_color`，支持 `#RRGGBB`、`r,g,b`、英文色名）/ `original`（图片节点：保留原图便于对比）。
@@ -58,6 +70,7 @@
 
 ## 常见问题
 
+- **节点不显示 / 加载后找不到 BEN3 分类**：`__init__.py` 里不能定义 `NODE_CLASS_MAPPINGS`（即使为空字典），ComfyUI 会因此走 V1 分支并跳过 `comfy_entrypoint`。本插件已按 V3 扩展方式注册，若你自行改动过请检查这一点。
 - **加载报 `Missing key(s) ... encoder.model.layer.*`**：已内置兼容处理，`transformers` 5.x 会给 DINOv3 主干加一层 `model.` 前缀，本插件在加载时自动映射，无需改代码。
 - **透明 WebM 看着是黑底**：多是播放器/解码器不认 VP9 alpha，换播放器或用上面的 ffmpeg 解码参数验证。
 - **提示找不到 ffmpeg**：透明视频与音轨封装强依赖 ffmpeg，装一个并把 `bin` 加进 PATH。
